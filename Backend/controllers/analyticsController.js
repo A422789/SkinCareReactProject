@@ -6,9 +6,12 @@ const Visit = require('../models/Visit');
 // @access  Private/Admin
 const getOverview = async (req, res, next) => {
   try {
-    // 1. Calculate Total Revenue from all successful orders
-    const orders = await Order.find({ status: { $ne: 'Cancelled' } });
-    const totalRevenue = orders.reduce((sum, order) => sum + (order.totalPrice || 0), 0);
+    // 1. Calculate Total Revenue using database-level aggregation to prevent loading all orders into memory
+    const revenueAggregation = await Order.aggregate([
+      { $match: { status: { $ne: 'Cancelled' } } },
+      { $group: { _id: null, total: { $sum: '$totalPrice' } } }
+    ]);
+    const totalRevenue = revenueAggregation[0]?.total || 0;
 
     // 2. Count Total Orders
     const totalOrders = await Order.countDocuments({});
@@ -32,10 +35,11 @@ const getOverview = async (req, res, next) => {
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
+    // Use lean and select only required fields to avoid document hydration overhead
     const recentOrders = await Order.find({
       status: { $ne: 'Cancelled' },
       createdAt: { $gte: sevenDaysAgo }
-    });
+    }).select('createdAt totalPrice').lean();
 
     recentOrders.forEach(order => {
       const dayName = daysOfWeek[new Date(order.createdAt).getDay()];

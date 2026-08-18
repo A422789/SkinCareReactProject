@@ -12,6 +12,17 @@ const sessionPath = '/app/whatsapp_session';
 // Initialize WhatsApp client with local disk persistence
 const initWhatsApp = async () => {
   try {
+    // If a client already exists, clean it up first to avoid process/listener leaks
+    if (client) {
+      logger.info('Existing WhatsApp client found. Destroying before re-initializing...');
+      try {
+        await client.destroy();
+      } catch (err) {
+        logger.error(`Failed to destroy existing WhatsApp client: ${err.message}`);
+      }
+      client = null;
+    }
+
     // Remove stale Chromium lock files (symlinks) left by previous container
     // existsSync() follows symlinks and returns false for broken ones → use lstatSync instead
     const fs = require('fs');
@@ -85,9 +96,17 @@ const initWhatsApp = async () => {
       logger.error(`WhatsApp authentication failed: ${msg}`);
     });
 
-    client.on('disconnected', (reason) => {
+    client.on('disconnected', async (reason) => {
       isReady = false;
       logger.warn(`WhatsApp client disconnected: ${reason}`);
+      try {
+        if (client) {
+          await client.destroy();
+          client = null;
+        }
+      } catch (err) {
+        logger.error(`Error destroying client on disconnect: ${err.message}`);
+      }
     });
 
     await client.initialize();
