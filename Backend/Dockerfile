@@ -1,7 +1,7 @@
 # ─────────────────────────────────────────────
 # Stage 1: Build
 # ─────────────────────────────────────────────
-FROM node:20-slim AS builder
+FROM node:26.15.0-slim AS builder
 
 WORKDIR /app
 
@@ -12,7 +12,7 @@ RUN npm install --omit=dev
 # ─────────────────────────────────────────────
 # Stage 2: Runtime
 # ─────────────────────────────────────────────
-FROM node:20-slim
+FROM node:26.15.0-slim
 
 # Install Chromium and required system libraries for Puppeteer / whatsapp-web.js
 RUN apt-get update && apt-get install -y \
